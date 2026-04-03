@@ -1,4 +1,8 @@
 declare module '@jellybrick/mpris-service';
+
+// oxlint-disable-next-line no-underscore-dangle
+declare const __TARGET_PLATFORM__: typeof process.platform;
+
 // source: https://github.com/topsuperdev/hifi_tidal
 
 declare class InitOptions {

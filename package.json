@@ -14,6 +14,7 @@
   },
   "main": ".vite/build/main.cjs",
   "scripts": {
+    "generate": "npx dynwinrt-codegen generate --class-name Windows.Media.SystemMediaTransportControls,Windows.Media.Playback.MediaPlayer --output ./generated",
     "start": "electron-forge start",
     "package": "electron-forge package",
     "make": "electron-forge make",
@@ -22,7 +23,6 @@
     "lint": "oxfmt --check && oxlint"
   },
   "dependencies": {
-    "@jellybrick/mpris-service": "git+https://github.com/duzda/mpris-service",
     "discord-rpc": "git+https://github.com/duzda/RPC",
     "jotai": "^3.0.2",
     "react": "^19.3.1",
@@ -35,7 +35,7 @@
     "@electron-forge/maker-flatpak": "8.0.1",
     "@electron-forge/maker-rpm": "8.0.1",
     "@electron-forge/maker-snap": "8.0.1",
-    "@electron-forge/plugin-auto-unpack-natives": "8.0.1",
+    "@electron-forge/maker-squirrel": "8.0.1",
     "@electron-forge/plugin-fuses": "8.0.1",
     "@electron-forge/plugin-vite": "8.0.1",
     "@tailwindcss/vite": "^4.1.14",
@@ -54,6 +54,11 @@
     "typescript": "^7.0.2",
     "vite": "^6.2.2"
   },
+  "optionalDependencies": {
+    "@jellybrick/mpris-service": "git+https://github.com/duzda/mpris-service",
+    "@microsoft/dynwinrt": "^0.1.0-preview.27",
+    "@microsoft/dynwinrt-codegen": "^0.1.0-preview.27"
+  },
   "allowScripts": {
     "@tailwindcss/oxide@4.1.14": true,
     "bufferutil@4.0.9": true,
@@ -61,6 +66,8 @@
     "github:duzda/electron-forge-maker-pacman#0229cd0860d6c776d66ca7785d23329c866d51cd": true,
     "esbuild@0.25.9": true,
     "github:devsnek/node-register-scheme#e7cc9a63a1f512565da44cb57316d9fb10750e17": true,
-    "utf-8-validate@5.0.10": true
-  }
+    "utf-8-validate@5.0.10": true,
+    "electron-winstaller@5.4.0": true
+  },
+  "productName": "Deezer Enhanced"
 }

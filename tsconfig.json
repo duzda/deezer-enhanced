@@ -11,7 +11,10 @@
     "outDir": "dist",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "paths": {
+      "@winrt": ["./generated/index.d.ts"]
+    }
   },
   "include": ["**/*", "./src/renderer/index.d.ts"]
 }

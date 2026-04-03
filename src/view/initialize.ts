@@ -1,4 +1,4 @@
-import { initializeMpris } from './injections/mpris';
+import { initializeMedia } from './injections/media';
 import { initializeOfflineBanner } from './injections/offline_banner';
 import { initializeSettings } from './settings';
 import { initializeThemeSwitcher } from './injections/theme_switcher';
@@ -9,7 +9,7 @@ import { initializeZoom } from './injections/zoom';
 const onStartup = () => {
   setTimeout(() => {
     initializeOfflineBanner();
-    initializeMpris();
+    initializeMedia();
     initializeVolumePower();
     initializeVolumeScroll();
     initializeThemeSwitcher();

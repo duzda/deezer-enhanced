@@ -5,5 +5,7 @@ export const DEEZER_SONG_ART_URL =
   'https://e-cdns-images.dzcdn.net/images/cover/';
 export const DEEZER_EPISODE_ART_URL =
   'https://e-cdns-images.dzcdn.net/images/talk/';
-export const DEEZER_ART_RESOLUTION = '/512x512-000000-80-0-0.jpg';
-export const DEEZER_NOTIFICATION_RESOLUTION = '/64x64-000000-80-0-0.jpg';
+export const ART_RESOLUTION = '512x512';
+export const DEEZER_ART_SUFFIX = '-000000-80-0-0.jpg';
+export const DEEZER_ART_RESOLUTION = `/${ART_RESOLUTION}${DEEZER_ART_SUFFIX}`;
+export const DEEZER_NOTIFICATION_RESOLUTION = `/64x64${DEEZER_ART_SUFFIX}`;

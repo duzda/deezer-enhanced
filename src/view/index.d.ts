@@ -1,5 +1,5 @@
 import {
-  mprisAPI,
+  mediaAPI,
   settingsAPI,
   themesAPI,
   trayAPI,
@@ -19,7 +19,7 @@ declare global {
     dataLayer: Array<DeezerUserIDCarrier>;
     view: {
       settingsAPI: typeof settingsAPI;
-      mprisAPI: typeof mprisAPI;
+      mediaAPI: typeof mediaAPI;
       trayAPI: typeof trayAPI;
       themesAPI: typeof themesAPI;
       zoomAPI: typeof zoomAPI;

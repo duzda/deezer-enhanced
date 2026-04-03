@@ -38,9 +38,11 @@ A: Tray icon is changeable system-wide via `/opt/deezer-enhanced/resources/asset
 
 # Build Instructions
 
-`npm i && npm run make` # see package.json tasks
+`npm ci && npm run make` # see package.json tasks
 
-`npm i && npm start` # for running the app
+`npm ci && npm start` # for running the app
+
+For Windows, run `npm run generate` before `start` or `make`.
 
 # License
 
