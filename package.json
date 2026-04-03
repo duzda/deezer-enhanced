@@ -22,7 +22,6 @@
     "lint": "oxfmt --check && oxlint"
   },
   "dependencies": {
-    "@jellybrick/mpris-service": "git+https://github.com/duzda/mpris-service",
     "discord-rpc": "git+https://github.com/duzda/RPC",
     "jotai": "^3.0.2",
     "react": "^19.3.1",
