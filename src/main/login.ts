@@ -13,7 +13,7 @@ import {
 } from '../common/channels/login';
 import { LOGIN_MAP, LoginType } from '../common/types/login';
 import { DEEZER_URL } from './utils/urls';
-import { MPRIS_STOP } from '../common/channels/mpris';
+import { MEDIA_STOP } from '../common/channels/media';
 
 const setArl = async (deezerView: WebContentsView, arl: string) => {
   await deezerView.webContents.session.cookies.set({
@@ -42,7 +42,7 @@ export const handleLoginProtocol = async (
 
   if (arg.startsWith(`${DEEZER_LOGIN_PROTOCOL}www.deezer.com`)) {
     try {
-      deezerView.webContents.send(MPRIS_STOP);
+      deezerView.webContents.send(MEDIA_STOP);
       await deezerView.webContents.loadURL(
         `https://${arg.substring(DEEZER_LOGIN_PROTOCOL.length)}`
       );

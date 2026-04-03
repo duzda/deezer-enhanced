@@ -14,14 +14,21 @@ import {
 import { getSettings, initializeSettings } from './main/settings';
 import { initializeZoom, onDimensionsChange } from './main/zoom';
 import { DEEZER_URL } from './main/utils/urls';
+import { checkSquirrel } from './main/utils/squirrel';
 import { createHistoryHandles } from './main/history';
 import { createKeyboardHandles } from './main/keyboard';
 import { generateMenu } from './main/menu';
 import { initializeDownloads } from './main/downloads';
-import { initializePlayer } from './main/mpris';
+import { initializeMedia } from './main/media';
 import { initializeThemeSwitcher } from './main/theme_switcher';
 import { loadBounds } from './main/bounds/load';
 import { saveBounds } from './main/bounds/save';
+
+if (checkSquirrel()) app.quit();
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.duzda.DeezerEnhanced.DeezerEnhanced');
+}
 
 const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
@@ -164,7 +171,7 @@ if (!gotTheLock) {
     initializeSettings(mainWindow, deezerView).then(() =>
       loadBounds(mainWindow, toolbarView, deezerView)
     );
-    initializePlayer(toolbarView, deezerView);
+    initializeMedia(toolbarView, deezerView);
     initializeDownloads(toolbarView, deezerView);
     initializeThemeSwitcher(toolbarView, deezerView);
     initializeZoom(mainWindow, toolbarView, deezerView);
