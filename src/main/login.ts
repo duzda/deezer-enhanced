@@ -12,8 +12,8 @@ import {
   LOGIN_SET_LOGIN_COOKIE,
 } from '../common/channels/login';
 import { LOGIN_MAP, LoginType } from '../common/types/login';
-import { DEEZER_URL } from './utils/urls';
 import { MEDIA_STOP } from '../common/channels/media';
+import { DEEZER_URL } from './utils/urls';
 
 const setArl = async (deezerView: WebContentsView, arl: string) => {
   await deezerView.webContents.session.cookies.set({

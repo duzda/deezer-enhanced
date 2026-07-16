@@ -33,6 +33,8 @@ import {
   TRAY_FAVORITE,
   TRAY_MUTE,
 } from './common/channels/tray';
+import { PLATFORM_GET } from './common/channels/platform';
+import { Platform } from './common/types/platform';
 import { Settings } from './common/types/settings';
 import { ZOOM_SET } from './common/channels/zoom';
 import { ZoomType } from './common/types/zoom';
@@ -93,6 +95,10 @@ export const mediaAPI = {
   },
 };
 
+export const platformAPI = {
+  getPlatform: (): Promise<Platform> => ipcRenderer.invoke(PLATFORM_GET),
+};
+
 export const trayAPI = {
   onMute: (callback: () => void) => {
     ipcRenderer.on(TRAY_MUTE, () => callback());
@@ -120,6 +126,7 @@ export const zoomAPI = {
 contextBridge.exposeInMainWorld('view', {
   settingsAPI,
   mediaAPI,
+  platformAPI,
   trayAPI,
   themesAPI,
   zoomAPI,

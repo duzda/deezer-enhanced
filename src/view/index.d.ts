@@ -1,6 +1,7 @@
 import {
   mprisAPI,
   settingsAPI,
+  platformAPI,
   themesAPI,
   trayAPI,
   zoomAPI,
@@ -20,6 +21,7 @@ declare global {
     view: {
       settingsAPI: typeof settingsAPI;
       mediaAPI: typeof mediaAPI;
+      platformAPI: typeof platformAPI;
       trayAPI: typeof trayAPI;
       themesAPI: typeof themesAPI;
       zoomAPI: typeof zoomAPI;

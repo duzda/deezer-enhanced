@@ -23,6 +23,7 @@ import { initializeMedia } from './main/media';
 import { initializeThemeSwitcher } from './main/theme_switcher';
 import { loadBounds } from './main/bounds/load';
 import { saveBounds } from './main/bounds/save';
+import { createPlatformHandles } from './main/platform';
 
 if (checkSquirrel()) app.quit();
 
@@ -168,6 +169,7 @@ if (!gotTheLock) {
       return { action: 'deny' };
     });
 
+    createPlatformHandles();
     initializeSettings(mainWindow, deezerView).then(() =>
       loadBounds(mainWindow, toolbarView, deezerView)
     );
