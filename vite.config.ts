@@ -4,5 +4,9 @@ import { defineConfig } from "vite";
 export default defineConfig({
   build: {
     sourcemap: true,
+    rollupOptions: {
+      external:
+        process.platform === "linux" ? [] : ["@jellybrick/mpris-service"],
+    },
   },
 });
