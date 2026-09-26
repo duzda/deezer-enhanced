@@ -14,6 +14,7 @@
   },
   "main": ".vite/build/main.cjs",
   "scripts": {
+    "generate": "npx dynwinrt-codegen generate --namespace Windows.Media.SystemMediaTransportControls --class-name Windows.Media.SystemMediaTransportControls --output ./generated",
     "start": "electron-forge start",
     "package": "electron-forge package",
     "make": "electron-forge make",
