@@ -117,11 +117,23 @@ const updateMetadataEpisode = (player: Player, data: Episode) => {
 const isSong = (data: any): data is Song => data.SNG_ID;
 const isEpisode = (data: any): data is Episode => data.EPISODE_ID;
 
+const safeWrap = <T extends (...args: any[]) => void>(
+  fn: T,
+  ...args: Parameters<T>
+) => {
+  try {
+    fn(...args);
+  } catch (e) {
+    // oxlint-disable-next-line no-console
+    console.error(e);
+  }
+};
+
 const createMprisListeners = (player: Player, deezerView: WebContentsView) => {
   ipcMain.on(MPRIS_READ_SONG, (_, data) => {
     if (!data) return;
     if (isSong(data)) {
-      updateMetadataSong(player, data);
+      safeWrap(updateMetadataSong, player, data);
 
       if (isDiscordEnabled()) {
         void setDiscordActivity(
@@ -151,7 +163,7 @@ const createMprisListeners = (player: Player, deezerView: WebContentsView) => {
         songId = data.SNG_ID;
       }
     } else if (isEpisode(data)) {
-      updateMetadataEpisode(player, data);
+      safeWrap(updateMetadataEpisode, player, data);
 
       if (isDiscordEnabled()) {
         void setDiscordActivity(
@@ -185,18 +197,26 @@ const createMprisListeners = (player: Player, deezerView: WebContentsView) => {
     songOffset = position * 1_000_000;
   });
   ipcMain.on(MPRIS_READ_STATUS, (_, playing) => {
-    player.playbackStatus = playing
-      ? Player.PLAYBACK_STATUS_PLAYING
-      : Player.PLAYBACK_STATUS_PAUSED;
+    safeWrap(() => {
+      player.playbackStatus = playing
+        ? Player.PLAYBACK_STATUS_PLAYING
+        : Player.PLAYBACK_STATUS_PAUSED;
+    });
   });
   ipcMain.on(MPRIS_READ_VOLUME, (_, volume) => {
-    player.volume = volume;
+    safeWrap(() => {
+      player.volume = volume;
+    });
   });
   ipcMain.on(MPRIS_READ_SHUFFLE, (_, shuffleStatus) => {
-    player.shuffle = shuffleStatus;
+    safeWrap(() => {
+      player.shuffle = shuffleStatus;
+    });
   });
   ipcMain.on(MPRIS_READ_REPEAT, (_, loopStatus) => {
-    player.loopStatus = status[loopStatus];
+    safeWrap(() => {
+      player.loopStatus = status[loopStatus];
+    });
   });
 };
 
