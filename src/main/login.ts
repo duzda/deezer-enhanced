@@ -4,6 +4,7 @@ import {
   ARL_COOKIE_NAME,
   ARL_DOMAIN,
   DEEZER_LOGIN_PROTOCOL,
+  DEEZER_LOGIN_URL,
   DEEZER_PROTOCOL_URI_LOGIN,
 } from './utils/login';
 import {
@@ -15,13 +16,34 @@ import { LOGIN_MAP, LoginType } from '../common/types/login';
 import { DEEZER_URL } from './utils/urls';
 import { MPRIS_STOP } from '../common/channels/mpris';
 
-const setArl = async (deezerView: WebContentsView, arl: string) => {
+// Deezer's ARL token is normally valid for about six months
+const ARL_COOKIE_LIFETIME_SECONDS = 180 * 24 * 60 * 60;
+
+const getArlExpirationDate = () =>
+  Math.floor(Date.now() / 1000) + ARL_COOKIE_LIFETIME_SECONDS;
+
+export const setArlCookie = async (
+  deezerView: WebContentsView,
+  arl: string
+) => {
   await deezerView.webContents.session.cookies.set({
     url: DEEZER_URL,
     name: ARL_COOKIE_NAME,
     value: arl,
     domain: ARL_DOMAIN,
+    expirationDate: getArlExpirationDate(),
   });
+};
+
+const setArl = async (deezerView: WebContentsView, arl: string) => {
+  await setArlCookie(deezerView, arl);
+
+  try {
+    await deezerView.webContents.loadURL(DEEZER_LOGIN_URL);
+  } catch (e) {
+    // oxlint-disable-next-line no-console
+    console.error(e);
+  }
 };
 
 export const isLoggedIn = async (deezerView: WebContentsView) => {
@@ -65,7 +87,7 @@ export const handleLoginProtocol = async (
   }
 
   const arl = arg.replace(DEEZER_PROTOCOL_URI_LOGIN, '');
-  setArl(deezerView, arl);
+  await setArl(deezerView, arl);
 };
 
 export const isValidArlCookie = (cookie: Cookie) => {
