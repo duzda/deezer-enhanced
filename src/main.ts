@@ -2,17 +2,19 @@ import { BaseWindow, WebContentsView, app, session } from 'electron';
 import fs from 'fs';
 import path from 'path';
 
-import { DEEZER_LOGIN_URL, DEEZER_PROTOCOL_SCHEME } from './main/utils/login';
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './main/utils/size';
 import { LOGIN_ON_LOGIN, LOGIN_ON_LOGOUT } from './common/channels/login';
 import {
   createLoginHandles,
   handleLoginProtocol,
+  isAuthCookie,
   isLoggedIn,
-  isValidArlCookie,
+  isPersistedCookie,
+  persistAuthCookie,
 } from './main/login';
 import { getSettings, initializeSettings } from './main/settings';
 import { initializeZoom, onDimensionsChange } from './main/zoom';
+import { DEEZER_PROTOCOL_SCHEME } from './main/utils/login';
 import { DEEZER_URL } from './main/utils/urls';
 import { createHistoryHandles } from './main/history';
 import { createKeyboardHandles } from './main/keyboard';
@@ -209,6 +211,29 @@ if (!gotTheLock) {
       });
     });
 
+    const isDeezerSessionActive = async () => {
+      const url = deezerView.webContents.getURL();
+      // Family accounts choose their profile on account.deezer.com first
+      if (url.startsWith('https://account.deezer.com/')) return true;
+
+      try {
+        return await deezerView.webContents.executeJavaScript(`
+          new Promise((resolve) => {
+            const deadline = Date.now() + 3000;
+            const check = () => {
+              const userId = window.dataLayer?.[0]?.deezer_user_id;
+              if (userId && userId !== 0) return resolve(true);
+              if (Date.now() >= deadline) return resolve(false);
+              setTimeout(check, 100);
+            };
+            check();
+          })
+        `);
+      } catch {
+        return false;
+      }
+    };
+
     deezerView.webContents.on('did-finish-load', async () => {
       fs.readFile(path.join(__dirname, '../build/view.cjs'), (err, data) => {
         if (err === null) {
@@ -216,7 +241,10 @@ if (!gotTheLock) {
         }
       });
 
-      if (await isLoggedIn(deezerView)) {
+      const loggedIn =
+        (await isLoggedIn(deezerView)) && (await isDeezerSessionActive());
+
+      if (loggedIn) {
         toolbarView.webContents.send(LOGIN_ON_LOGIN);
         mainWindow.contentView.addChildView(deezerView);
       } else {
@@ -225,15 +253,33 @@ if (!gotTheLock) {
       }
     });
 
-    // We listen to cookie addition and filter for the addition of session specific
-    // cookie, so we can redirect, after redirect this is handled through did-finish-load
+    let loginStateTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    const logout = () => {
+      mainWindow.contentView.removeChildView(deezerView);
+      toolbarView.webContents.send(LOGIN_ON_LOGOUT);
+    };
+
+    const syncLoginState = () => {
+      clearTimeout(loginStateTimeout);
+      loginStateTimeout = setTimeout(async () => {
+        if (await isLoggedIn(deezerView)) return;
+
+        logout();
+      }, 250);
+    };
+
+    // Keep auth and family profile cookies across restarts and react when Deezer clears them
     deezerView.webContents.session.cookies.on(
       'changed',
       (event, cookie, cause, removed) => {
-        if (!isValidArlCookie(cookie)) return;
+        if (removed) {
+          if (isAuthCookie(cookie)) syncLoginState();
+          return;
+        }
 
-        if (!removed) {
-          deezerView.webContents.loadURL(DEEZER_LOGIN_URL);
+        if (cookie.session && isPersistedCookie(cookie)) {
+          persistAuthCookie(deezerView, cookie);
         }
       }
     );

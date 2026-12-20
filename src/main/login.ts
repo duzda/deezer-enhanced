@@ -3,9 +3,11 @@ import { Cookie, WebContentsView, dialog, ipcMain, shell } from 'electron';
 import {
   ARL_COOKIE_NAME,
   ARL_DOMAIN,
+  AUTH_COOKIE_NAMES,
   DEEZER_LOGIN_PROTOCOL,
   DEEZER_LOGIN_URL,
   DEEZER_PROTOCOL_URI_LOGIN,
+  PROFILE_COOKIE_NAMES,
 } from './utils/login';
 import {
   LOGIN_IS_LOGGED_IN,
@@ -49,10 +51,9 @@ const setArl = async (deezerView: WebContentsView, arl: string) => {
 export const isLoggedIn = async (deezerView: WebContentsView) => {
   const cookies = await deezerView.webContents.session.cookies.get({
     domain: ARL_DOMAIN,
-    name: ARL_COOKIE_NAME,
   });
 
-  return cookies.length > 0;
+  return cookies.some((cookie) => AUTH_COOKIE_NAMES.includes(cookie.name));
 };
 
 export const handleLoginProtocol = async (
@@ -90,23 +91,45 @@ export const handleLoginProtocol = async (
   await setArl(deezerView, arl);
 };
 
-export const isValidArlCookie = (cookie: Cookie) => {
-  return (
-    cookie.domain === ARL_DOMAIN &&
-    cookie.name === ARL_COOKIE_NAME &&
-    cookie.session
-  );
+const isDeezerDomain = (domain: string | undefined) =>
+  domain !== undefined &&
+  (domain === 'deezer.com' || domain.endsWith('.deezer.com'));
+
+export const isAuthCookie = (cookie: Cookie) =>
+  isDeezerDomain(cookie.domain) && AUTH_COOKIE_NAMES.includes(cookie.name);
+
+export const isPersistedCookie = (cookie: Cookie) =>
+  isDeezerDomain(cookie.domain) &&
+  (AUTH_COOKIE_NAMES.includes(cookie.name) ||
+    PROFILE_COOKIE_NAMES.includes(cookie.name));
+
+// Deezer may issue auth cookies as session cookies for some account types (e.g. Family),
+// which Chromium drops on exit. Upgrade only session cookies to persistent ones and
+// keep server-provided values, expiration dates and removals untouched.
+export const persistAuthCookie = async (
+  deezerView: WebContentsView,
+  cookie: Cookie
+) => {
+  if (!cookie.session) return;
+
+  const host =
+    cookie.domain?.replace(/^\./, '') ?? new URL(DEEZER_URL).hostname;
+
+  await deezerView.webContents.session.cookies.set({
+    url: `https://${host}${cookie.path || '/'}`,
+    name: cookie.name,
+    value: cookie.value,
+    domain: cookie.hostOnly ? undefined : cookie.domain,
+    path: cookie.path,
+    secure: cookie.secure,
+    httpOnly: cookie.httpOnly,
+    sameSite: cookie.sameSite,
+    expirationDate: getArlExpirationDate(),
+  });
 };
 
 export const createLoginHandles = (deezerView: WebContentsView) => {
-  ipcMain.handle(LOGIN_IS_LOGGED_IN, async () => {
-    const cookies = await deezerView.webContents.session.cookies.get({
-      domain: ARL_DOMAIN,
-      name: ARL_COOKIE_NAME,
-    });
-
-    return cookies.length > 0;
-  });
+  ipcMain.handle(LOGIN_IS_LOGGED_IN, () => isLoggedIn(deezerView));
 
   ipcMain.on(LOGIN_SET_LOGIN_COOKIE, (_, arl: string) => {
     setArl(deezerView, arl);
