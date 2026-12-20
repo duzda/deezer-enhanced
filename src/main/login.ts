@@ -11,6 +11,7 @@ import {
 } from './utils/login';
 import {
   LOGIN_IS_LOGGED_IN,
+  LOGIN_LOGOUT,
   LOGIN_OPEN_PAGE,
   LOGIN_SET_LOGIN_COOKIE,
 } from '../common/channels/login';
@@ -128,7 +129,10 @@ export const persistAuthCookie = async (
   });
 };
 
-export const createLoginHandles = (deezerView: WebContentsView) => {
+export const createLoginHandles = (
+  deezerView: WebContentsView,
+  onLogout?: () => void
+) => {
   ipcMain.handle(LOGIN_IS_LOGGED_IN, () => isLoggedIn(deezerView));
 
   ipcMain.on(LOGIN_SET_LOGIN_COOKIE, (_, arl: string) => {
@@ -137,5 +141,19 @@ export const createLoginHandles = (deezerView: WebContentsView) => {
 
   ipcMain.on(LOGIN_OPEN_PAGE, (_, loginType: LoginType) => {
     shell.openExternal(LOGIN_MAP[loginType]);
+  });
+
+  ipcMain.on(LOGIN_LOGOUT, async () => {
+    onLogout?.();
+    await deezerView.webContents.session.clearStorageData({
+      storages: ['cookies'],
+    });
+
+    try {
+      await deezerView.webContents.loadURL(DEEZER_URL);
+    } catch (e) {
+      // oxlint-disable-next-line no-console
+      console.error(e);
+    }
   });
 };

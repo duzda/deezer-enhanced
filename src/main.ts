@@ -186,7 +186,6 @@ if (!gotTheLock) {
     initializeZoom(mainWindow, toolbarView, deezerView);
     createHistoryHandles(deezerView);
     createKeyboardHandles(deezerView);
-    createLoginHandles(deezerView);
 
     toolbarView.webContents.on('context-menu', (_, properties) => {
       generateMenu(
@@ -336,6 +335,12 @@ if (!gotTheLock) {
         }
       }
     );
+
+    createLoginHandles(deezerView, () => {
+      lastKnownArl = undefined;
+      clearTimeout(loginStateTimeout);
+      clearTimeout(arlRestoreTimeout);
+    });
 
     mainWindow.contentView.addChildView(toolbarView);
 

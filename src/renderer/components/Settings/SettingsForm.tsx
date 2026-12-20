@@ -98,6 +98,15 @@ function SettingsForm(): React.JSX.Element {
         type="button"
         className="cursor-pointer font-bold text-primary"
         onClick={() => {
+          window.renderer.loginAPI.logout();
+        }}
+      >
+        Log out
+      </button>
+      <button
+        type="button"
+        className="cursor-pointer font-bold text-primary"
+        onClick={() => {
           setCurrentSettings({ ...DEFAULT_SETTINGS });
           window.renderer.settingsAPI.resetSettings();
         }}
