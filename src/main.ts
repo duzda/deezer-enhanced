@@ -2,6 +2,11 @@ import { BaseWindow, WebContentsView, app, session } from 'electron';
 import fs from 'fs';
 import path from 'path';
 
+import {
+  ARL_COOKIE_NAME,
+  ARL_DOMAIN,
+  DEEZER_PROTOCOL_SCHEME,
+} from './main/utils/login';
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './main/utils/size';
 import { LOGIN_ON_LOGIN, LOGIN_ON_LOGOUT } from './common/channels/login';
 import {
@@ -11,10 +16,10 @@ import {
   isLoggedIn,
   isPersistedCookie,
   persistAuthCookie,
+  setArlCookie,
 } from './main/login';
 import { getSettings, initializeSettings } from './main/settings';
 import { initializeZoom, onDimensionsChange } from './main/zoom';
-import { DEEZER_PROTOCOL_SCHEME } from './main/utils/login';
 import { DEEZER_URL } from './main/utils/urls';
 import { createHistoryHandles } from './main/history';
 import { createKeyboardHandles } from './main/keyboard';
@@ -245,6 +250,7 @@ if (!gotTheLock) {
         (await isLoggedIn(deezerView)) && (await isDeezerSessionActive());
 
       if (loggedIn) {
+        restoreArl();
         toolbarView.webContents.send(LOGIN_ON_LOGIN);
         mainWindow.contentView.addChildView(deezerView);
       } else {
@@ -253,7 +259,18 @@ if (!gotTheLock) {
       }
     });
 
+    let lastKnownArl: string | undefined;
     let loginStateTimeout: ReturnType<typeof setTimeout> | undefined;
+    let arlRestoreTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    const getArlCookie = async () => {
+      const cookies = await deezerView.webContents.session.cookies.get({
+        domain: ARL_DOMAIN,
+        name: ARL_COOKIE_NAME,
+      });
+
+      return cookies[0];
+    };
 
     const logout = () => {
       mainWindow.contentView.removeChildView(deezerView);
@@ -265,16 +282,52 @@ if (!gotTheLock) {
       loginStateTimeout = setTimeout(async () => {
         if (await isLoggedIn(deezerView)) return;
 
+        lastKnownArl = undefined;
         logout();
       }, 250);
+    };
+
+    // Deezer may consume the ARL cookie while refreshing its JWT cookies, which
+    // breaks the next cold start. Restore it as long as the session is still valid.
+    const restoreArl = () => {
+      clearTimeout(arlRestoreTimeout);
+      arlRestoreTimeout = setTimeout(async () => {
+        const current = await getArlCookie();
+        if (current) {
+          lastKnownArl = current.value;
+          return;
+        }
+
+        if (!lastKnownArl || !(await isLoggedIn(deezerView))) {
+          lastKnownArl = undefined;
+          return;
+        }
+
+        await setArlCookie(deezerView, lastKnownArl);
+      }, 250);
+    };
+
+    const initializeArl = async () => {
+      const cookie = await getArlCookie();
+      if (cookie) lastKnownArl = cookie.value;
     };
 
     // Keep auth and family profile cookies across restarts and react when Deezer clears them
     deezerView.webContents.session.cookies.on(
       'changed',
       (event, cookie, cause, removed) => {
+        if (cookie.name === ARL_COOKIE_NAME && !removed && cookie.value) {
+          lastKnownArl = cookie.value;
+        }
+
         if (removed) {
-          if (isAuthCookie(cookie)) syncLoginState();
+          if (!isAuthCookie(cookie)) return;
+
+          if (cookie.name === ARL_COOKIE_NAME) {
+            restoreArl();
+          } else {
+            syncLoginState();
+          }
           return;
         }
 
@@ -305,6 +358,7 @@ if (!gotTheLock) {
       handleLoginProtocol(deezerView, argv);
     });
 
+    await initializeArl();
     deezerView.webContents.loadURL(DEEZER_URL);
   };
 
