@@ -74,7 +74,16 @@ if (!gotTheLock) {
     'AudioServiceOutOfProcess,MediaSessionService'
   );
 
-  const createWindow = () => {
+  const createWindow = async () => {
+    // A stale Deezer service worker can make navigation to deezer.com fail with
+    // ERR_FAILED on later launches, so drop existing registrations before loading
+    await session.defaultSession
+      .clearStorageData({ storages: ['serviceworkers'] })
+      .catch((e) => {
+        // oxlint-disable-next-line no-console
+        console.error(e);
+      });
+
     session.defaultSession.setUserAgent(USER_AGENT);
 
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
