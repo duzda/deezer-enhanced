@@ -7,6 +7,7 @@ import {
 import { HISTORY_GO_BACK, HISTORY_GO_FORWARD } from './common/channels/history';
 import {
   LOGIN_IS_LOGGED_IN,
+  LOGIN_LOGOUT,
   LOGIN_ON_LOGIN,
   LOGIN_ON_LOGOUT,
   LOGIN_OPEN_PAGE,
@@ -99,6 +100,9 @@ export const loginAPI = {
   },
   setArl: (arl: string) => {
     ipcRenderer.send(LOGIN_SET_LOGIN_COOKIE, arl);
+  },
+  logout: () => {
+    ipcRenderer.send(LOGIN_LOGOUT);
   },
 };
 
