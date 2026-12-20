@@ -2,7 +2,7 @@ import { BaseWindow, WebContentsView, app, session } from 'electron';
 import fs from 'fs';
 import path from 'path';
 
-import { DEEZER_LOGIN_PROTOCOL, DEEZER_LOGIN_URL } from './main/utils/login';
+import { DEEZER_LOGIN_URL, DEEZER_PROTOCOL_SCHEME } from './main/utils/login';
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './main/utils/size';
 import { LOGIN_ON_LOGIN, LOGIN_ON_LOGOUT } from './common/channels/login';
 import {
@@ -57,12 +57,12 @@ const HOST_WHITELIST: ReadonlyArray<string> = [
 
 if (process.defaultApp) {
   if (process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient(DEEZER_LOGIN_PROTOCOL, process.execPath, [
+    app.setAsDefaultProtocolClient(DEEZER_PROTOCOL_SCHEME, process.execPath, [
       path.resolve(process.argv[1]),
     ]);
   }
 } else {
-  app.setAsDefaultProtocolClient(DEEZER_LOGIN_PROTOCOL);
+  app.setAsDefaultProtocolClient(DEEZER_PROTOCOL_SCHEME);
 }
 
 if (!gotTheLock) {
