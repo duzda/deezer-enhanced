@@ -15,22 +15,128 @@ import { LOGIN_MAP, LoginType } from '../common/types/login';
 import { DEEZER_URL } from './utils/urls';
 import { MPRIS_STOP } from '../common/channels/mpris';
 
-const setArl = async (deezerView: WebContentsView, arl: string) => {
+// Deezer's JWT session cookies are issued as session cookies and are dropped by
+// Chromium on exit.
+const SESSION_COOKIE_NAMES = ['jwt', 'jwt-Deezer'];
+const PERSISTED_COOKIE_NAMES = [
+  ...SESSION_COOKIE_NAMES,
+  'refresh-token',
+  'refresh-token-Deezer',
+  'account_id',
+  'familyUserId',
+];
+const COOKIE_LIFETIME_SECONDS = 180 * 24 * 60 * 60;
+
+const isDeezerDomain = (domain: string | undefined) =>
+  domain !== undefined &&
+  (domain === 'deezer.com' || domain.endsWith('.deezer.com'));
+
+const getExpirationDate = () =>
+  Math.floor(Date.now() / 1000) + COOKIE_LIFETIME_SECONDS;
+
+let lastArl: string | undefined;
+let arlSyncTimeout: ReturnType<typeof setTimeout> | undefined;
+
+const setArl = async (
+  deezerView: WebContentsView,
+  arl: string,
+  expirationDate?: number
+) => {
   await deezerView.webContents.session.cookies.set({
     url: DEEZER_URL,
     name: ARL_COOKIE_NAME,
     value: arl,
     domain: ARL_DOMAIN,
+    ...(expirationDate ? { expirationDate } : {}),
   });
+};
+
+export const rememberArlCookie = (cookie: Cookie | undefined) => {
+  if (
+    !cookie ||
+    !isDeezerDomain(cookie.domain) ||
+    cookie.name !== ARL_COOKIE_NAME ||
+    !cookie.value
+  ) {
+    return;
+  }
+
+  lastArl = cookie.value;
+};
+
+export const initializeArl = async (deezerView: WebContentsView) => {
+  const [cookie] = await deezerView.webContents.session.cookies.get({
+    domain: ARL_DOMAIN,
+    name: ARL_COOKIE_NAME,
+  });
+
+  rememberArlCookie(cookie);
+};
+
+export const isAuthCookie = (cookie: Cookie) =>
+  isDeezerDomain(cookie.domain) &&
+  (cookie.name === ARL_COOKIE_NAME ||
+    SESSION_COOKIE_NAMES.includes(cookie.name) ||
+    cookie.name.startsWith('refresh-token'));
+
+// ARL should normally be consumed and reissued by Deezer with its own expiry.
+// For Family accounts Deezer removes it without reissuing it, so keep the value
+// and restore it while the JWT session is still logged in.
+export const syncArlCookie = (deezerView: WebContentsView) => {
+  clearTimeout(arlSyncTimeout);
+  arlSyncTimeout = setTimeout(async () => {
+    if (!(await isLoggedIn(deezerView))) return;
+
+    const [cookie] = await deezerView.webContents.session.cookies.get({
+      domain: ARL_DOMAIN,
+      name: ARL_COOKIE_NAME,
+    });
+
+    if (cookie) {
+      lastArl = cookie.value;
+      if (cookie.session) {
+        await setArl(deezerView, cookie.value, getExpirationDate());
+      }
+    } else if (lastArl) {
+      await setArl(deezerView, lastArl, getExpirationDate());
+    }
+  }, 250);
 };
 
 export const isLoggedIn = async (deezerView: WebContentsView) => {
   const cookies = await deezerView.webContents.session.cookies.get({
     domain: ARL_DOMAIN,
-    name: ARL_COOKIE_NAME,
   });
 
-  return cookies.length > 0;
+  return cookies.some((cookie) => SESSION_COOKIE_NAMES.includes(cookie.name));
+};
+
+export const persistSessionCookie = async (
+  deezerView: WebContentsView,
+  cookie: Cookie
+) => {
+  if (
+    !cookie.session ||
+    !isDeezerDomain(cookie.domain) ||
+    !PERSISTED_COOKIE_NAMES.includes(cookie.name)
+  ) {
+    return;
+  }
+
+  const host =
+    cookie.domain?.replace(/^\./, '') || new URL(DEEZER_URL).hostname;
+
+  await deezerView.webContents.session.cookies.set({
+    url: `https://${host}${cookie.path || '/'}`,
+    name: cookie.name,
+    value: cookie.value,
+    domain: cookie.hostOnly ? undefined : cookie.domain,
+    path: cookie.path,
+    secure: cookie.secure,
+    httpOnly: cookie.httpOnly,
+    sameSite: cookie.sameSite,
+    expirationDate: getExpirationDate(),
+  });
 };
 
 export const handleLoginProtocol = async (
@@ -77,14 +183,7 @@ export const isValidArlCookie = (cookie: Cookie) => {
 };
 
 export const createLoginHandles = (deezerView: WebContentsView) => {
-  ipcMain.handle(LOGIN_IS_LOGGED_IN, async () => {
-    const cookies = await deezerView.webContents.session.cookies.get({
-      domain: ARL_DOMAIN,
-      name: ARL_COOKIE_NAME,
-    });
-
-    return cookies.length > 0;
-  });
+  ipcMain.handle(LOGIN_IS_LOGGED_IN, () => isLoggedIn(deezerView));
 
   ipcMain.on(LOGIN_SET_LOGIN_COOKIE, (_, arl: string) => {
     setArl(deezerView, arl);

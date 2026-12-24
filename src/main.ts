@@ -2,14 +2,19 @@ import { BaseWindow, WebContentsView, app, session } from 'electron';
 import fs from 'fs';
 import path from 'path';
 
-import { DEEZER_LOGIN_PROTOCOL, DEEZER_LOGIN_URL } from './main/utils/login';
+import { DEEZER_LOGIN_URL, DEEZER_PROTOCOL_SCHEME } from './main/utils/login';
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './main/utils/size';
 import { LOGIN_ON_LOGIN, LOGIN_ON_LOGOUT } from './common/channels/login';
 import {
   createLoginHandles,
   handleLoginProtocol,
+  initializeArl,
+  isAuthCookie,
   isLoggedIn,
   isValidArlCookie,
+  persistSessionCookie,
+  rememberArlCookie,
+  syncArlCookie,
 } from './main/login';
 import { getSettings, initializeSettings } from './main/settings';
 import { initializeZoom, onDimensionsChange } from './main/zoom';
@@ -57,12 +62,12 @@ const HOST_WHITELIST: ReadonlyArray<string> = [
 
 if (process.defaultApp) {
   if (process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient(DEEZER_LOGIN_PROTOCOL, process.execPath, [
+    app.setAsDefaultProtocolClient(DEEZER_PROTOCOL_SCHEME, process.execPath, [
       path.resolve(process.argv[1]),
     ]);
   }
 } else {
-  app.setAsDefaultProtocolClient(DEEZER_LOGIN_PROTOCOL);
+  app.setAsDefaultProtocolClient(DEEZER_PROTOCOL_SCHEME);
 }
 
 if (!gotTheLock) {
@@ -74,7 +79,7 @@ if (!gotTheLock) {
     'AudioServiceOutOfProcess,MediaSessionService'
   );
 
-  const createWindow = () => {
+  const createWindow = async () => {
     session.defaultSession.setUserAgent(USER_AGENT);
 
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
@@ -200,6 +205,33 @@ if (!gotTheLock) {
       });
     });
 
+    const showLogin = () => {
+      mainWindow.contentView.removeChildView(deezerView);
+      toolbarView.webContents.send(LOGIN_ON_LOGOUT);
+    };
+
+    const isOnAccountPage = () =>
+      deezerView.webContents.getURL().startsWith('https://account.deezer.com/');
+
+    const isDeezerSessionActive = async () => {
+      try {
+        return await deezerView.webContents.executeJavaScript(`
+          new Promise((resolve) => {
+            const deadline = Date.now() + 3000;
+            const check = () => {
+              const id = window.dataLayer?.[0]?.deezer_user_id;
+              if (id && id !== 0) return resolve(true);
+              if (Date.now() >= deadline) return resolve(false);
+              setTimeout(check, 100);
+            };
+            check();
+          })
+        `);
+      } catch {
+        return false;
+      }
+    };
+
     deezerView.webContents.on('did-finish-load', async () => {
       fs.readFile(path.join(__dirname, '../build/view.cjs'), (err, data) => {
         if (err === null) {
@@ -207,12 +239,16 @@ if (!gotTheLock) {
         }
       });
 
-      if (await isLoggedIn(deezerView)) {
+      const loggedIn =
+        isOnAccountPage() ||
+        ((await isLoggedIn(deezerView)) && (await isDeezerSessionActive()));
+
+      if (loggedIn) {
+        syncArlCookie(deezerView);
         toolbarView.webContents.send(LOGIN_ON_LOGIN);
         mainWindow.contentView.addChildView(deezerView);
       } else {
-        mainWindow.contentView.removeChildView(deezerView);
-        toolbarView.webContents.send(LOGIN_ON_LOGOUT);
+        showLogin();
       }
     });
 
@@ -221,11 +257,18 @@ if (!gotTheLock) {
     deezerView.webContents.session.cookies.on(
       'changed',
       (event, cookie, cause, removed) => {
-        if (!isValidArlCookie(cookie)) return;
-
-        if (!removed) {
+        if (!removed && isValidArlCookie(cookie)) {
           deezerView.webContents.loadURL(DEEZER_LOGIN_URL);
         }
+
+        if (removed) {
+          if (isAuthCookie(cookie)) syncArlCookie(deezerView);
+          return;
+        }
+
+        rememberArlCookie(cookie);
+        if (cookie.session) persistSessionCookie(deezerView, cookie);
+        if (isAuthCookie(cookie)) syncArlCookie(deezerView);
       }
     );
 
@@ -250,6 +293,7 @@ if (!gotTheLock) {
       handleLoginProtocol(deezerView, argv);
     });
 
+    await initializeArl(deezerView);
     deezerView.webContents.loadURL(DEEZER_URL);
   };
 
