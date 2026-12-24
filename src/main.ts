@@ -2,14 +2,21 @@ import { BaseWindow, WebContentsView, app, session } from 'electron';
 import fs from 'fs';
 import path from 'path';
 
-import { DEEZER_LOGIN_PROTOCOL, DEEZER_LOGIN_URL } from './main/utils/login';
+import {
+  ARL_COOKIE_NAME,
+  ARL_DOMAIN,
+  DEEZER_PROTOCOL_SCHEME,
+} from './main/utils/login';
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './main/utils/size';
 import { LOGIN_ON_LOGIN, LOGIN_ON_LOGOUT } from './common/channels/login';
 import {
   createLoginHandles,
   handleLoginProtocol,
+  isAuthCookie,
+  isDeezerDomain,
   isLoggedIn,
-  isValidArlCookie,
+  persistCookie,
+  setArlCookie,
 } from './main/login';
 import { getSettings, initializeSettings } from './main/settings';
 import { initializeZoom, onDimensionsChange } from './main/zoom';
@@ -57,12 +64,12 @@ const HOST_WHITELIST: ReadonlyArray<string> = [
 
 if (process.defaultApp) {
   if (process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient(DEEZER_LOGIN_PROTOCOL, process.execPath, [
+    app.setAsDefaultProtocolClient(DEEZER_PROTOCOL_SCHEME, process.execPath, [
       path.resolve(process.argv[1]),
     ]);
   }
 } else {
-  app.setAsDefaultProtocolClient(DEEZER_LOGIN_PROTOCOL);
+  app.setAsDefaultProtocolClient(DEEZER_PROTOCOL_SCHEME);
 }
 
 if (!gotTheLock) {
@@ -74,7 +81,15 @@ if (!gotTheLock) {
     'AudioServiceOutOfProcess,MediaSessionService'
   );
 
-  const createWindow = () => {
+  const createWindow = async () => {
+    // A stale Deezer service worker can make deezer.com fail with ERR_FAILED
+    await session.defaultSession
+      .clearStorageData({ storages: ['serviceworkers'] })
+      .catch((e) => {
+        // oxlint-disable-next-line no-console
+        console.error(e);
+      });
+
     session.defaultSession.setUserAgent(USER_AGENT);
 
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
@@ -170,7 +185,6 @@ if (!gotTheLock) {
     initializeZoom(mainWindow, toolbarView, deezerView);
     createHistoryHandles(deezerView);
     createKeyboardHandles(deezerView);
-    createLoginHandles(deezerView);
 
     toolbarView.webContents.on('context-menu', (_, properties) => {
       generateMenu(
@@ -200,6 +214,62 @@ if (!gotTheLock) {
       });
     });
 
+    let lastArl: string | undefined;
+    let authCheck: ReturnType<typeof setTimeout> | undefined;
+
+    const showLogin = () => {
+      lastArl = undefined;
+      clearTimeout(authCheck);
+      mainWindow.contentView.removeChildView(deezerView);
+      toolbarView.webContents.send(LOGIN_ON_LOGOUT);
+    };
+
+    // Deezer may remove the ARL cookie while refreshing JWT auth cookies, breaking
+    // the next cold start. Restore it while the session is still valid.
+    const scheduleAuthCheck = () => {
+      clearTimeout(authCheck);
+      authCheck = setTimeout(async () => {
+        if (!(await isLoggedIn(deezerView))) {
+          showLogin();
+          return;
+        }
+
+        const [arl] = await deezerView.webContents.session.cookies.get({
+          domain: ARL_DOMAIN,
+          name: ARL_COOKIE_NAME,
+        });
+        if (!arl && lastArl) await setArlCookie(deezerView, lastArl);
+      }, 250);
+    };
+
+    const isDeezerSessionActive = async () => {
+      // Family accounts choose their profile on account.deezer.com first
+      if (
+        deezerView.webContents
+          .getURL()
+          .startsWith('https://account.deezer.com/')
+      ) {
+        return true;
+      }
+
+      try {
+        return await deezerView.webContents.executeJavaScript(`
+          new Promise((resolve) => {
+            const deadline = Date.now() + 3000;
+            const check = () => {
+              const id = window.dataLayer?.[0]?.deezer_user_id;
+              if (id && id !== 0) return resolve(true);
+              if (Date.now() >= deadline) return resolve(false);
+              setTimeout(check, 100);
+            };
+            check();
+          })
+        `);
+      } catch {
+        return false;
+      }
+    };
+
     deezerView.webContents.on('did-finish-load', async () => {
       fs.readFile(path.join(__dirname, '../build/view.cjs'), (err, data) => {
         if (err === null) {
@@ -207,27 +277,40 @@ if (!gotTheLock) {
         }
       });
 
-      if (await isLoggedIn(deezerView)) {
+      const loggedIn =
+        (await isLoggedIn(deezerView)) && (await isDeezerSessionActive());
+
+      if (loggedIn) {
+        scheduleAuthCheck();
         toolbarView.webContents.send(LOGIN_ON_LOGIN);
         mainWindow.contentView.addChildView(deezerView);
       } else {
-        mainWindow.contentView.removeChildView(deezerView);
-        toolbarView.webContents.send(LOGIN_ON_LOGOUT);
+        showLogin();
       }
     });
 
-    // We listen to cookie addition and filter for the addition of session specific
-    // cookie, so we can redirect, after redirect this is handled through did-finish-load
-    deezerView.webContents.session.cookies.on(
-      'changed',
-      (event, cookie, cause, removed) => {
-        if (!isValidArlCookie(cookie)) return;
+    const deezerSession = deezerView.webContents.session;
+    lastArl = (
+      await deezerSession.cookies.get({
+        domain: ARL_DOMAIN,
+        name: ARL_COOKIE_NAME,
+      })
+    )[0]?.value;
 
-        if (!removed) {
-          deezerView.webContents.loadURL(DEEZER_LOGIN_URL);
-        }
+    // Persist Deezer session cookies and react when Deezer clears auth cookies
+    deezerSession.cookies.on('changed', (_, cookie, __, removed) => {
+      if (!isDeezerDomain(cookie.domain)) return;
+
+      if (removed) {
+        if (isAuthCookie(cookie)) scheduleAuthCheck();
+        return;
       }
-    );
+
+      if (cookie.name === ARL_COOKIE_NAME) lastArl = cookie.value;
+      if (cookie.session) persistCookie(deezerView, cookie);
+    });
+
+    createLoginHandles(deezerView);
 
     mainWindow.contentView.addChildView(toolbarView);
 
