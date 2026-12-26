@@ -29,7 +29,10 @@ const getExecStatus = (stdout: string, stderr: string): ExecStatus => {
 
 const download = async (url: string, toolbarView: WebContentsView) => {
   try {
-    const { stdout, stderr } = await exec(`deemix ${url}`);
+    const promise = exec(`deemix ${url}`);
+    promise.child.stdin?.end();
+
+    const { stdout, stderr } = await promise;
     const execStatus = getExecStatus(stdout, stderr);
 
     toolbarView.webContents.send(
