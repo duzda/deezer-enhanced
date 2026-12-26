@@ -1,7 +1,7 @@
 import {
-  mprisAPI,
-  settingsAPI,
+  mediaAPI,
   platformAPI,
+  settingsAPI,
   themesAPI,
   trayAPI,
   zoomAPI,
