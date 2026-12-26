@@ -1,10 +1,10 @@
-/* eslint-disable import/no-relative-packages */
-import { ipcMain, WebContentsView } from 'electron';
+import { WebContentsView, ipcMain } from 'electron';
+
 import {
   AutoRepeatModeChangeRequestedEventArgs,
-  MediaPlaybackType,
   MediaPlaybackAutoRepeatMode,
   MediaPlaybackStatus,
+  MediaPlaybackType,
   MediaPlayer,
   RandomAccessStreamReference,
   ShuffleEnabledChangeRequestedEventArgs,
@@ -14,29 +14,30 @@ import {
   SystemMediaTransportControlsTimelineProperties,
   Uri,
 } from '../../../generated';
+
+import {
+  DEEZER_ART_RESOLUTION,
+  DEEZER_EPISODE_ART_URL,
+  DEEZER_SONG_ART_URL,
+} from '../../common/types/urls';
+import { Episode, Song } from '../../common/types/deezer';
 import {
   MEDIA_NEXT_SONG,
   MEDIA_PAUSE,
   MEDIA_PLAY,
   MEDIA_PREV_SONG,
   MEDIA_READ_POSITION,
-  MEDIA_READ_SONG,
-  MEDIA_READ_STATUS,
   MEDIA_READ_REPEAT,
   MEDIA_READ_SHUFFLE,
-  MEDIA_SET_SEEK,
+  MEDIA_READ_SONG,
+  MEDIA_READ_STATUS,
   MEDIA_SET_REPEAT,
+  MEDIA_SET_SEEK,
   MEDIA_SET_SHUFFLE,
   MEDIA_STOP,
 } from '../../common/channels/media';
-import { Episode, Song } from '../../common/types/deezer';
-import {
-  DEEZER_SONG_ART_URL,
-  DEEZER_ART_RESOLUTION,
-  DEEZER_EPISODE_ART_URL,
-} from '../../common/types/urls';
-import { showArtist } from './common';
 import { createMediaListeners } from './other';
+import { showArtist } from './common';
 
 // Deezer: off, all, one. WinRT: none, track, list.
 const repeatModes = [
