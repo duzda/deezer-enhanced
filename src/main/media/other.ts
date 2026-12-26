@@ -1,4 +1,4 @@
-import { WebContentsView, globalShortcut, ipcMain, } from 'electron';
+import { WebContentsView, globalShortcut, ipcMain } from 'electron';
 
 import {
   DEEZER_ART_RESOLUTION,

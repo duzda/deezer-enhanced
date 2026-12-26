@@ -8,7 +8,7 @@ import {
   DEEZER_NOTIFICATION_RESOLUTION,
   DEEZER_SONG_ART_URL,
   DEEZER_TRACK_URL,
-} from '../utils/urls';
+} from '../../common/types/urls';
 import { Episode, Song } from '../../common/types/deezer';
 import {
   MEDIA_NEXT_SONG,

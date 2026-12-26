@@ -13,17 +13,17 @@ import {
 } from './main/login';
 import { getSettings, initializeSettings } from './main/settings';
 import { initializeZoom, onDimensionsChange } from './main/zoom';
-import { DEEZER_URL } from './main/utils/urls';
+import { DEEZER_URL } from './common/types/urls';
 import { checkSquirrel } from './main/utils/squirrel';
 import { createHistoryHandles } from './main/history';
 import { createKeyboardHandles } from './main/keyboard';
+import { createPlatformHandles } from './main/platform';
 import { generateMenu } from './main/menu';
 import { initializeDownloads } from './main/downloads';
 import { initializeMedia } from './main/media';
 import { initializeThemeSwitcher } from './main/theme_switcher';
 import { loadBounds } from './main/bounds/load';
 import { saveBounds } from './main/bounds/save';
-import { createPlatformHandles } from './main/platform';
 
 if (checkSquirrel()) app.quit();
 
