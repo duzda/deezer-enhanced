@@ -5,7 +5,6 @@
     "strictNullChecks": true,
     "allowJs": true,
     "skipLibCheck": true,
-    "esModuleInterop": true,
     "noImplicitAny": true,
     "sourceMap": true,
     "outDir": "dist",
