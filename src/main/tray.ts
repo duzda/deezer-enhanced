@@ -46,7 +46,8 @@ export const initializeTray = (
         enabled: true,
         click: () => {
           if (!window.isVisible()) {
-            window.restore();
+            window.show();
+            window.focus();
           } else {
             window.hide();
           }
@@ -115,7 +116,8 @@ export const initializeTray = (
       if (window.isVisible()) {
         window.hide();
       } else {
-        window.restore();
+        window.show();
+        window.focus();
       }
     });
   });
