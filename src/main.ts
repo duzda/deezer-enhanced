@@ -8,8 +8,13 @@ import { LOGIN_ON_LOGIN, LOGIN_ON_LOGOUT } from './common/channels/login';
 import {
   createLoginHandles,
   handleLoginProtocol,
+  initializeArl,
+  isAuthCookie,
   isLoggedIn,
   isValidArlCookie,
+  persistSessionCookie,
+  rememberArlCookie,
+  syncArlCookie,
 } from './main/login';
 import { getSettings, initializeSettings } from './main/settings';
 import { initializeZoom, onDimensionsChange } from './main/zoom';
@@ -81,7 +86,7 @@ if (!gotTheLock) {
     'AudioServiceOutOfProcess,MediaSessionService'
   );
 
-  const createWindow = () => {
+  const createWindow = async () => {
     session.defaultSession.setUserAgent(USER_AGENT);
 
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
@@ -207,6 +212,33 @@ if (!gotTheLock) {
       });
     });
 
+    const showLogin = () => {
+      mainWindow.contentView.removeChildView(deezerView);
+      toolbarView.webContents.send(LOGIN_ON_LOGOUT);
+    };
+
+    const isOnAccountPage = () =>
+      deezerView.webContents.getURL().startsWith('https://account.deezer.com/');
+
+    const isDeezerSessionActive = async () => {
+      try {
+        return await deezerView.webContents.executeJavaScript(`
+          new Promise((resolve) => {
+            const deadline = Date.now() + 3000;
+            const check = () => {
+              const id = window.dataLayer?.[0]?.deezer_user_id;
+              if (id && id !== 0) return resolve(true);
+              if (Date.now() >= deadline) return resolve(false);
+              setTimeout(check, 100);
+            };
+            check();
+          })
+        `);
+      } catch {
+        return false;
+      }
+    };
+
     deezerView.webContents.on('did-finish-load', async () => {
       fs.readFile(path.join(__dirname, '../build/view.cjs'), (err, data) => {
         if (err === null) {
@@ -214,12 +246,16 @@ if (!gotTheLock) {
         }
       });
 
-      if (await isLoggedIn(deezerView)) {
+      const loggedIn =
+        isOnAccountPage() ||
+        ((await isLoggedIn(deezerView)) && (await isDeezerSessionActive()));
+
+      if (loggedIn) {
+        syncArlCookie(deezerView);
         toolbarView.webContents.send(LOGIN_ON_LOGIN);
         mainWindow.contentView.addChildView(deezerView);
       } else {
-        mainWindow.contentView.removeChildView(deezerView);
-        toolbarView.webContents.send(LOGIN_ON_LOGOUT);
+        showLogin();
       }
     });
 
@@ -228,11 +264,18 @@ if (!gotTheLock) {
     deezerView.webContents.session.cookies.on(
       'changed',
       (event, cookie, cause, removed) => {
-        if (!isValidArlCookie(cookie)) return;
-
-        if (!removed) {
+        if (!removed && isValidArlCookie(cookie)) {
           deezerView.webContents.loadURL(DEEZER_LOGIN_URL);
         }
+
+        if (removed) {
+          if (isAuthCookie(cookie)) syncArlCookie(deezerView);
+          return;
+        }
+
+        rememberArlCookie(cookie);
+        if (cookie.session) persistSessionCookie(deezerView, cookie);
+        if (isAuthCookie(cookie)) syncArlCookie(deezerView);
       }
     );
 
@@ -257,6 +300,7 @@ if (!gotTheLock) {
       handleLoginProtocol(deezerView, argv);
     });
 
+    await initializeArl(deezerView);
     deezerView.webContents.loadURL(DEEZER_URL);
   };
 
